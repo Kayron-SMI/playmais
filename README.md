@@ -106,7 +106,12 @@ O APK mais recente também fica disponível em `http://SERVIDOR:8080/apk`, para 
 3. **Sem Device Owner** (funciona, com menos controle): escolha o Play+ como tela inicial (launcher)
    quando o Android perguntar. No Android 10+, permita também "sobrepor a outros apps",
    para o app conseguir se reabrir sozinho.
-4. A TV mostra um **código de pareamento**. No painel, abra **Dispositivos → Adicionar por código** e escolha
+4. **Endereço do servidor: automático.** Ao abrir, o app procura o Play+ na rede local: primeiro na faixa
+   do próprio aparelho (ex.: 172.20.102.x) e depois nas vizinhas (172.20.101.x, 172.20.103.x… até 10 para
+   cada lado). Leva poucos segundos. Se não achar, tenta de novo a cada 20 s; digitar o endereço é opcional.
+   Se o servidor mudar de IP, o app percebe pelas falhas de conexão e procura de novo sozinho.
+   Requisito: o roteador precisa deixar as faixas conversarem entre si na porta 8080.
+5. A TV mostra um **código de pareamento**. No painel, abra **Dispositivos → Adicionar por código** e escolha
    o nome, o grupo e/ou a playlist.
 
 ### Como o app protege o TV Box

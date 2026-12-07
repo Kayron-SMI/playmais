@@ -189,7 +189,8 @@ class SyncEngine(private val app: Context, private val prefs: Prefs) {
                 onConnectionError(e)
                 failures++
                 // O IP do servidor pode ter mudado (DHCP): depois de algumas falhas seguidas, procura de novo na rede.
-                if (failures % 3 == 0) rescanServer()
+                // Na 3ª falha (~35 s) e depois a cada 10, para não varrer a rede o tempo todo com o servidor desligado.
+                if (failures == 3 || failures % 10 == 0) rescanServer()
                 waitMs = backoff + Random.nextLong(0, 2_000)
                 backoff = (backoff * 2).coerceAtMost(60_000)
             }

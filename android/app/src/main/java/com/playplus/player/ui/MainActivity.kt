@@ -157,19 +157,25 @@ class MainActivity : Activity(), PlaybackController.Listener {
         footer = findViewById(R.id.footer)
     }
 
-    /** Procura o Play+ na rede sozinho; se achar, conecta sem o usuário digitar nada. */
+    /**
+     * Procura o Play+ na rede sozinho; se achar, conecta sem o usuário digitar nada.
+     * Sem resposta, tenta de novo a cada 20 s (o servidor pode estar ligando) enquanto a tela estiver aberta.
+     */
     private fun autoFindServer() {
         searchJob?.cancel()
         searchJob = ui.launch {
-            setupError.setTextColor(SEARCHING_COLOR)
-            setupError.setText(R.string.setup_searching)
-            val url = ServerFinder.find()
-            if (url != null) {
-                setupError.text = ""
-                engine.setServer(url)
-            } else {
+            while (setup.visibility == View.VISIBLE) {
+                setupError.setTextColor(SEARCHING_COLOR)
+                setupError.setText(R.string.setup_searching)
+                val url = ServerFinder.find()
+                if (url != null) {
+                    setupError.text = ""
+                    engine.setServer(url)
+                    return@launch
+                }
                 setupError.setTextColor(ERROR_COLOR)
                 setupError.setText(R.string.setup_not_found)
+                delay(20_000)
             }
         }
     }
