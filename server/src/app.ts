@@ -104,7 +104,8 @@ export async function buildApp() {
   app.get('/api/health', { logLevel: 'warn' }, async (_req, reply) => {
     try {
       await pool.query('SELECT 1');
-      return { ok: true };
+      // "service" deixa o app do TV Box reconhecer o Play+ na rede (ServerFinder).
+      return { ok: true, service: 'playplus' };
     } catch {
       return reply.code(503).send({ ok: false });
     }

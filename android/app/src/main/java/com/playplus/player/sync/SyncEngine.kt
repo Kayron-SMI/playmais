@@ -14,6 +14,7 @@ import com.playplus.player.net.AppUpdateInfo
 import com.playplus.player.net.Command
 import com.playplus.player.net.ErrorText
 import com.playplus.player.net.LocalItem
+import com.playplus.player.net.ServerFinder
 import com.playplus.player.net.PlayItem
 import com.playplus.player.net.PlaylistSpec
 import com.playplus.player.net.UnauthorizedException
@@ -26,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -170,6 +172,7 @@ class SyncEngine(private val app: Context, private val prefs: Prefs) {
                 handle(resp)
                 status.value.takeIf { it.error != null && connectionError }?.let { status.value = it.copy(error = null) }
                 connectionError = false
+                failures = 0
                 backoff = 5_000L
                 waitMs = resp.optLong("heartbeatSec", 30).coerceIn(5, 600) * 1000
             } catch (e: CancellationException) {
@@ -184,10 +187,25 @@ class SyncEngine(private val app: Context, private val prefs: Prefs) {
                 waitMs = 2_000
             } catch (e: Exception) {
                 onConnectionError(e)
+                failures++
+                // O IP do servidor pode ter mudado (DHCP): depois de algumas falhas seguidas, procura de novo na rede.
+                if (failures % 3 == 0) rescanServer()
                 waitMs = backoff + Random.nextLong(0, 2_000)
                 backoff = (backoff * 2).coerceAtMost(60_000)
             }
             withTimeoutOrNull(waitMs) { wake.receive() }
+        }
+    }
+
+    private var failures = 0
+
+    private suspend fun rescanServer() {
+        val port = prefs.serverUrl.toHttpUrlOrNull()?.port ?: ServerFinder.DEFAULT_PORT
+        val found = ServerFinder.find(port) ?: return
+        if (found != prefs.serverUrl) {
+            Log.i(TAG, "servidor mudou de endereço: $found")
+            prefs.serverUrl = found
+            wakeNow()
         }
     }
 

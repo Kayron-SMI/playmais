@@ -27,6 +27,7 @@ import com.playplus.player.BuildConfig
 import com.playplus.player.R
 import com.playplus.player.device.Kiosk
 import com.playplus.player.net.ApiClient
+import com.playplus.player.net.ServerFinder
 import com.playplus.player.player.PlaybackController
 import com.playplus.player.sync.Screen
 import com.playplus.player.sync.SyncEngine
@@ -50,6 +51,7 @@ class MainActivity : Activity(), PlaybackController.Listener {
     private lateinit var playback: PlaybackController
     private val ui = MainScope()
     private var identifyJob: Job? = null
+    private var searchJob: Job? = null
     private var resumed = false
 
     private lateinit var playerView: PlayerView
@@ -155,12 +157,31 @@ class MainActivity : Activity(), PlaybackController.Listener {
         footer = findViewById(R.id.footer)
     }
 
+    /** Procura o Play+ na rede sozinho; se achar, conecta sem o usuário digitar nada. */
+    private fun autoFindServer() {
+        searchJob?.cancel()
+        searchJob = ui.launch {
+            setupError.setTextColor(SEARCHING_COLOR)
+            setupError.setText(R.string.setup_searching)
+            val url = ServerFinder.find()
+            if (url != null) {
+                setupError.text = ""
+                engine.setServer(url)
+            } else {
+                setupError.setTextColor(ERROR_COLOR)
+                setupError.setText(R.string.setup_not_found)
+            }
+        }
+    }
+
     private fun setupForm() {
         val save = findViewById<Button>(R.id.serverSave)
         serverInput.setText(BuildConfig.DEFAULT_SERVER_URL.ifBlank { "http://" })
         val submit = {
             val url = serverInput.text.toString().trim().trimEnd('/')
             if (ApiClient.isValidServerUrl(url)) {
+                searchJob?.cancel()
+                setupError.setTextColor(ERROR_COLOR)
                 setupError.text = ""
                 hideKeyboard()
                 serverInput.clearFocus()
@@ -197,7 +218,10 @@ class MainActivity : Activity(), PlaybackController.Listener {
             overlay.visibility = View.GONE
             playerView.visibility = View.GONE
             // Foco só ao entrar na tela (não a cada atualização de status, que reabriria o teclado).
-            if (!wasSetup) serverInput.requestFocus()
+            if (!wasSetup) {
+                serverInput.requestFocus()
+                autoFindServer()
+            }
             return
         }
         if (wasSetup) hideKeyboard()
@@ -355,6 +379,8 @@ class MainActivity : Activity(), PlaybackController.Listener {
 
     companion object {
         private var current: WeakReference<MainActivity>? = null
+        private val SEARCHING_COLOR = android.graphics.Color.parseColor("#FFD5E1EF")
+        private val ERROR_COLOR = android.graphics.Color.parseColor("#FFFF8A80")
 
         fun launch(ctx: Context) {
             val i = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
