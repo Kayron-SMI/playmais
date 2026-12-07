@@ -794,29 +794,29 @@ function DeviceModal({
           <div className="dd-sub dd-history">
             <span className="dd-sub-title">Últimos comandos</span>
             {d.commands && d.commands.length > 0 ? (
-              <table className="table table-compact">
-                <tbody>
-                  {d.commands.slice(0, 4).map((c) => (
-                    <tr key={c.id}>
-                      <td className="ellipsis">{commandLabel(c.type)}</td>
-                      <td>
-                        <span
-                          className={`badge ${c.status === 'done' ? 'badge-ok' : c.status === 'failed' ? 'badge-crit' : ''}`}
-                          title={c.result ?? undefined}
-                        >
-                          {COMMAND_STATUS[c.status] ?? c.status}
-                        </span>
-                        {c.status === 'failed' && c.result && (
-                          <div className="muted small ellipsis" title={c.result}>
-                            {c.result}
-                          </div>
-                        )}
-                      </td>
-                      <td className="muted small nowrap">{relative(c.createdAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ul className="cmd-history">
+                {d.commands.slice(0, 4).map((c) => (
+                  <li key={c.id}>
+                    <span className="cmd-history-name" title={commandLabel(c.type)}>
+                      {commandLabel(c.type)}
+                    </span>
+                    <span
+                      className={`badge ${c.status === 'done' ? 'badge-ok' : c.status === 'failed' ? 'badge-crit' : ''}`}
+                      title={c.result ?? undefined}
+                    >
+                      {COMMAND_STATUS[c.status] ?? c.status}
+                    </span>
+                    <span className="muted small nowrap" title={dateTime(c.createdAt)}>
+                      {relative(c.createdAt)}
+                    </span>
+                    {c.status === 'failed' && c.result && (
+                      <span className="cmd-history-error muted small" title={c.result}>
+                        {c.result}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
             ) : (
               <div className="muted small">Nenhum comando enviado ainda.</div>
             )}
