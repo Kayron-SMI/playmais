@@ -187,7 +187,7 @@ Configure em *Settings → Secrets and variables → Actions*:
 ```bash
 sudo apt install -y git docker.io docker-compose-v2   # ou o Docker oficial
 sudo git clone https://github.com/SEU-USUARIO/playplus.git /opt/playplus && cd /opt/playplus
-sudo cp .env.example .env && sudo nano .env            # senhas fortes: openssl rand -base64 32
+sudo cp .env.example .env && sudo nano .env            # senhas fortes: openssl rand -hex 24
 sudo docker compose up -d --build
 sudo bash deploy/install-auto-update.sh main           # verifica o GitHub a cada 2 minutos
 ```
