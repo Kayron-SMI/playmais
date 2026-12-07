@@ -1,0 +1,99 @@
+# Play+ — sinalização digital
+#
+#   Local:   docker compose up -d --build            -> http://localhost:8080
+#   VM:      docker compose --profile https up -d --build   (HTTPS automático via Caddy; ver README)
+#
+# Configure o arquivo .env antes (copie de .env.example).
+
+name: playplus
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-playplus}
+      POSTGRES_USER: ${POSTGRES_USER:-playplus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Sem "ports": o banco só é acessível pela rede interna do Docker.
+    networks: [internal]
+    logging: *logging
+    shm_size: 256mb
+
+  app:
+    build: .
+    image: playplus-app:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-playplus}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-playplus}
+      INITIAL_ADMIN_NAME: ${INITIAL_ADMIN_NAME:-Administrador}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-4096}
+      TRANSCODE_MODE: ${TRANSCODE_MODE:-auto}
+      VIDEO_MAX_LONG_SIDE: ${VIDEO_MAX_LONG_SIDE:-1920}
+      VIDEO_CRF: ${VIDEO_CRF:-20}
+      VIDEO_PRESET: ${VIDEO_PRESET:-medium}
+      VIDEO_CONCURRENCY: ${VIDEO_CONCURRENCY:-1}
+      DEVICE_HEARTBEAT_SEC: ${DEVICE_HEARTBEAT_SEC:-30}
+      PUBLIC_APK_DOWNLOAD: ${PUBLIC_APK_DOWNLOAD:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - appdata:/data
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    networks: [internal]
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging: *logging
+
+  # Proxy HTTPS (somente na VM): docker compose --profile https up -d
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [internal]
+    logging: *logging
+
+volumes:
+  pgdata:
+  appdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:

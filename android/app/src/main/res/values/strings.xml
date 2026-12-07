@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Play+</string>
+    <string name="keepalive_channel">Conexão com o painel</string>
+    <string name="keepalive_text">Conectado ao painel de gerenciamento</string>
+    <string name="setup_title">Configuração inicial</string>
+    <string name="setup_hint">Informe o endereço do servidor Play+ (ex.: http://192.168.0.10:8080)</string>
+    <string name="setup_save">Conectar</string>
+    <string name="setup_invalid">Endereço inválido. Use http:// ou https://</string>
+    <string name="connecting">Conectando ao servidor…</string>
+    <string name="connect_failed">Sem conexão com o servidor</string>
+    <string name="retrying">Tentando novamente automaticamente…</string>
+    <string name="syncing_title">Sincronizando com a nuvem…</string>
+    <string name="pairing_title">Código de pareamento</string>
+    <string name="pairing_hint">No painel Play+, abra Dispositivos › Adicionar por código e digite o código acima.</string>
+    <string name="waiting_content">Aguardando conteúdo</string>
+    <string name="waiting_content_hint">Este aparelho está aprovado. Defina uma playlist para ele (ou para o grupo dele) no painel.</string>
+    <string name="device_admin_label">Play+ quiosque</string>
+    <string name="device_admin_desc">Permite manter o Play+ em modo quiosque, atualizar e reiniciar o aparelho remotamente.</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy_900">#FF081D33</color>
+    <color name="navy_800">#FF0B2A4A</color>
+    <color name="blue_600">#FF1565B4</color>
+    <color name="blue_500">#FF2A92D6</color>
+    <color name="yellow">#FFF6E626</color>
+    <color name="text_muted">#FF8FA6C2</color>
+</resources>

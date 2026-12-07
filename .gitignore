@@ -1,0 +1,35 @@
+# Segredos — nunca versionar
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+!keystore.properties.example
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+npm-debug.log*
+
+# Dados locais
+data/
+backups/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.apk
+*.aab
+
+# Editores / SO
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
