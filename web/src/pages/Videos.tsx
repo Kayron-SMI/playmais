@@ -1,10 +1,10 @@
 import { DragEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Film, Pencil, Play, RefreshCw, Search, Trash2, UploadCloud } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Film, Pencil, Play, RefreshCw, Search, Trash2, UploadCloud } from 'lucide-react';
 import { del, get, patch, post } from '../api';
 import { LogoDraw } from '../components/LogoDraw';
 import { useUploads } from '../components/UploadManager';
 import { Empty, Modal, PageHeader, Spinner, useConfirm, usePolling, useToast } from '../components/ui';
-import { bytes, duration, relative, resolution } from '../format';
+import { bytes, date, dateTime, duration, monthKey, monthLabel, resolution } from '../format';
 import type { Video } from '../types';
 
 const ACCEPT = '.mp4,.m4v,.mov,.mkv,.webm,.avi,.wmv,.flv,.mpg,.mpeg,.ts,.mts,.m2ts,.3gp,video/*';
@@ -19,6 +19,8 @@ export function VideosPage() {
   const [drag, setDrag] = useState(false);
   const [preview, setPreview] = useState<Video | null>(null);
   const [editing, setEditing] = useState<Video | null>(null);
+  // Meses que o usuário abriu; todos começam fechados.
+  const [openMonths, setOpenMonths] = useState<Set<string>>(() => new Set());
   const inputRef = useRef<HTMLInputElement>(null);
 
   const load = () => get<Video[]>('/api/videos').then(setVideos).catch(() => undefined);
@@ -80,6 +82,36 @@ export function VideosPage() {
     [videos, q],
   );
 
+  // Agrupa por mês de envio, do mais recente para o mais antigo.
+  const months = useMemo(() => {
+    const map = new Map<string, Video[]>();
+    for (const v of visible) {
+      const k = monthKey(v.createdAt);
+      const list = map.get(k);
+      if (list) list.push(v);
+      else map.set(k, [v]);
+    }
+    return [...map.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([key, list]) => ({
+        key,
+        videos: [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        size: list.reduce((t, v) => t + (v.sizeBytes ?? 0), 0),
+        processing: list.filter((v) => v.status === 'processing').length,
+        failed: list.filter((v) => v.status === 'failed').length,
+      }));
+  }, [visible]);
+
+  // Com busca ativa, os meses com resultado abrem sozinhos.
+  const searching = q.trim() !== '';
+  const toggleMonth = (key: string) =>
+    setOpenMonths((cur) => {
+      const next = new Set(cur);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
   if (!videos) return <Spinner />;
 
   return (
@@ -136,68 +168,44 @@ export function VideosPage() {
           {videos.length ? 'Tente outro termo de busca.' : 'Envie o primeiro vídeo para começar a montar playlists.'}
         </Empty>
       ) : (
-        <div className="video-grid">
-          {visible.map((v) => (
-            <div key={v.id} className={`video-card status-${v.status}`}>
-              <button className="video-thumb" onClick={() => v.status === 'ready' && setPreview(v)} disabled={v.status !== 'ready'}>
-                {v.hasThumbnail ? <img src={`/api/videos/${v.id}/thumbnail`} alt="" loading="lazy" /> : <Film size={30} />}
-                {v.status === 'ready' && (
-                  <>
-                    <span className="play-overlay">
-                      <Play size={26} />
-                    </span>
-                    <span className="duration-badge">{duration(v.durationSec)}</span>
-                  </>
-                )}
-                {v.status === 'processing' && (
-                  <span className="thumb-overlay">
-                    <LogoDraw mode="indeterminate" size={54} />
-                    <span>Otimizando {Math.floor(v.processingProgress)}%</span>
+        <div className="month-list">
+          {months.map((m) => {
+            const open = searching || openMonths.has(m.key);
+            return (
+              <section key={m.key} className={`month-group ${open ? 'open' : ''}`}>
+                <button
+                  type="button"
+                  className="month-head"
+                  aria-expanded={open}
+                  onClick={() => toggleMonth(m.key)}
+                  disabled={searching}
+                  title={searching ? 'Aberto porque há uma busca ativa' : undefined}
+                >
+                  <ChevronRight size={18} className="month-chevron" />
+                  <span className="month-title">{monthLabel(m.key)}</span>
+                  <span className="muted small">
+                    {m.videos.length} vídeo(s) · {bytes(m.size)}
                   </span>
-                )}
-                {v.status === 'failed' && (
-                  <span className="thumb-overlay danger">
-                    <AlertTriangle size={26} />
-                    <span>Falhou</span>
-                  </span>
-                )}
-              </button>
-              <div className="video-body">
-                <div className="video-title ellipsis" title={v.title}>
-                  {v.title}
-                </div>
-                <div className="muted small">
-                  {v.status === 'ready' ? (
-                    <>
-                      {resolution(v.width, v.height)} · {bytes(v.sizeBytes)}
-                    </>
-                  ) : v.status === 'failed' ? (
-                    <span className="text-danger" title={v.error ?? ''}>
-                      {v.error?.slice(0, 90)}
-                    </span>
-                  ) : (
-                    'Processando no servidor…'
-                  )}
-                </div>
-                <div className="muted small">
-                  {v.playlistCount > 0 ? `Em ${v.playlistCount} playlist(s)` : 'Sem playlist'} · {relative(v.createdAt)}
-                </div>
-              </div>
-              <div className="video-actions">
-                {v.status === 'failed' && (
-                  <button className="icon-btn" onClick={() => void retry(v)} title="Tentar novamente" aria-label="Tentar novamente">
-                    <RefreshCw size={15} />
-                  </button>
-                )}
-                <button className="icon-btn" onClick={() => setEditing(v)} title="Renomear" aria-label="Renomear">
-                  <Pencil size={15} />
+                  {m.processing > 0 && <span className="badge">{m.processing} processando</span>}
+                  {m.failed > 0 && <span className="badge badge-crit">{m.failed} com falha</span>}
                 </button>
-                <button className="icon-btn" onClick={() => void remove(v)} title="Excluir" aria-label="Excluir" disabled={v.status === 'processing'}>
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            </div>
-          ))}
+                {open && (
+                  <div className="video-grid">
+                    {m.videos.map((v) => (
+                      <VideoCard
+                        key={v.id}
+                        v={v}
+                        onPreview={() => setPreview(v)}
+                        onEdit={() => setEditing(v)}
+                        onRetry={() => void retry(v)}
+                        onRemove={() => void remove(v)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
 
@@ -253,5 +261,82 @@ function RenameModal({ video, onClose, onSaved }: { video: Video; onClose: () =>
         <p className="muted small">Arquivo original: {video.originalName}</p>
       </form>
     </Modal>
+  );
+}
+
+function VideoCard({
+  v,
+  onPreview,
+  onEdit,
+  onRetry,
+  onRemove,
+}: {
+  v: Video;
+  onPreview: () => void;
+  onEdit: () => void;
+  onRetry: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className={`video-card status-${v.status}`}>
+      <button className="video-thumb" onClick={() => v.status === 'ready' && onPreview()} disabled={v.status !== 'ready'}>
+        {v.hasThumbnail ? <img src={`/api/videos/${v.id}/thumbnail`} alt="" loading="lazy" /> : <Film size={30} />}
+        {v.status === 'ready' && (
+          <>
+            <span className="play-overlay">
+              <Play size={26} />
+            </span>
+            <span className="duration-badge">{duration(v.durationSec)}</span>
+          </>
+        )}
+        {v.status === 'processing' && (
+          <span className="thumb-overlay">
+            <LogoDraw mode="indeterminate" size={54} />
+            <span>Otimizando {Math.floor(v.processingProgress)}%</span>
+          </span>
+        )}
+        {v.status === 'failed' && (
+          <span className="thumb-overlay danger">
+            <AlertTriangle size={26} />
+            <span>Falhou</span>
+          </span>
+        )}
+      </button>
+      <div className="video-body">
+        <div className="video-title ellipsis" title={v.title}>
+          {v.title}
+        </div>
+        <div className="muted small">
+          {v.status === 'ready' ? (
+            <>
+              {resolution(v.width, v.height)} · {bytes(v.sizeBytes)}
+            </>
+          ) : v.status === 'failed' ? (
+            <span className="text-danger" title={v.error ?? ''}>
+              {v.error?.slice(0, 90)}
+            </span>
+          ) : (
+            'Processando no servidor…'
+          )}
+        </div>
+        <div className="muted small">
+          {v.playlistCount > 0 ? `Em ${v.playlistCount} playlist(s)` : 'Sem playlist'} ·{' '}
+          <span title={`Enviado em ${dateTime(v.createdAt)}`}>enviado em {date(v.createdAt)}</span>
+        </div>
+      </div>
+      <div className="video-actions">
+        {v.status === 'failed' && (
+          <button className="icon-btn" onClick={onRetry} title="Tentar novamente" aria-label="Tentar novamente">
+            <RefreshCw size={15} />
+          </button>
+        )}
+        <button className="icon-btn" onClick={onEdit} title="Renomear" aria-label="Renomear">
+          <Pencil size={15} />
+        </button>
+        <button className="icon-btn" onClick={onRemove} title="Excluir" aria-label="Excluir" disabled={v.status === 'processing'}>
+          <Trash2 size={15} />
+        </button>
+      </div>
+    </div>
   );
 }

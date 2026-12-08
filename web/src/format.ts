@@ -47,6 +47,24 @@ export function dateTime(iso: string | null | undefined): string {
   return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
+export function date(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('pt-BR');
+}
+
+/** Chave ordenável do mês (horário local), ex.: "2026-12". */
+export function monthKey(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** "2026-12" → "Dezembro de 2026". */
+export function monthLabel(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  const name = new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} de ${y}`;
+}
+
 export function pct(n: number | null | undefined, digits = 0): string {
   if (n == null || !Number.isFinite(n)) return '—';
   return `${n.toFixed(digits).replace('.', ',')}%`;
